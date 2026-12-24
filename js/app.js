@@ -8,6 +8,16 @@ if (typeof window.saveAppUserData !== 'function') window.saveAppUserData = async
   return window.VibeRuntime ? window.VibeRuntime.storage.set(aid, k, v) : false;
 };
 
+function isKulturStandalone() {
+  if (typeof window !== 'undefined' && window.__VIBE_STANDALONE__ === true) return true;
+  if (typeof window !== 'undefined' && window.VibeRuntime && window.VibeRuntime.isStandalone === true) return true;
+  try {
+    const h = (window.location && window.location.hostname) || '';
+    const p = (window.location && window.location.protocol) || '';
+    return p === 'file:' || h.endsWith('.github.io');
+  } catch (_) { return false; }
+}
+
 // XSS Prevention: HTML escape utility
 function escapeHtml(s) {
   return String(s ?? '')
@@ -205,12 +215,12 @@ function fallbackExecCopy(text, msg) {
 
           // Seçenekleri oluştur
           const container = document.getElementById('game-options-container');
-          container.innerHTML = q.a.map((opt, idx) => `
-            <button data-vibe-onclick="handleAnswer|t:idx" id="opt-btn-${idx}" class="p-4 rounded-2xl bg-white border border-mistral-hairline hover:border-yellow-400 hover:bg-white text-mistral-ink text-sm font-semibold transition text-left flex items-center gap-3">
+          window.vibeSetHTML(container, q.a.map((opt, idx) => `
+            <button data-vibe-onclick="handleAnswer|n:${idx}" id="opt-btn-${idx}" class="p-4 rounded-2xl bg-white border border-mistral-hairline hover:border-yellow-400 hover:bg-white text-mistral-ink text-sm font-semibold transition text-left flex items-center gap-3">
               <span class="w-7 h-7 rounded-lg bg-white text-mistral-slate flex items-center justify-center font-mono text-xs font-bold shrink-0">${['A','B','C','D'][idx]}</span>
-              <span>${opt}</span>
+              <span>${escapeHtml(opt)}</span>
             </button>
-          `).join('');
+          `).join(''));
 
           // Zamanlayıcıyı başlat (15 sn)
           startTimer();
@@ -325,6 +335,10 @@ function fallbackExecCopy(text, msg) {
 
         // 4. Düello (1v1 Çok Oyunculu) Motoru
         async function createDuelRoom() {
+          if (isKulturStandalone()) {
+            showToast('1v1 çevrimiçi düello odaları sunucu gerektirir. Solo yarışma modunda tüm sorular ve istatistikler tarayıcınızda çalışır.');
+            return;
+          }
           const cat = document.getElementById('duel-cat-select').value;
           const diff = document.getElementById('duel-diff-select').value;
 
@@ -363,6 +377,10 @@ function fallbackExecCopy(text, msg) {
         }
 
         async function joinDuelRoom() {
+          if (isKulturStandalone()) {
+            showToast('1v1 çevrimiçi düello odaları sunucu gerektirir. Bağımsız sürümde Solo yarışma modunu kullanabilirsiniz.');
+            return;
+          }
           const code = document.getElementById('input-join-code').value.trim().toUpperCase();
           if (!code) return;
 
@@ -383,6 +401,7 @@ function fallbackExecCopy(text, msg) {
         }
 
         async function submitDuelScore(code, score) {
+          if (isKulturStandalone()) return;
           try {
             const res = await fetch(`/api/arena/rooms/${code}/submit`, {
               method: 'POST',
@@ -428,14 +447,14 @@ function fallbackExecCopy(text, msg) {
                 playerStats.duelWins++;
                 unlockAchievement('duel_master');
                 document.getElementById('duel-verdict-title').innerText = 'KAZANDIN!';
-                document.getElementById('duel-verdict-icon').innerText = '';
+                document.getElementById('duel-verdict-icon').innerText = '🏆';
               } else if (result === 'loss') {
                 playerStats.duelLosses++;
                 document.getElementById('duel-verdict-title').innerText = 'KAYBETTİN';
-                document.getElementById('duel-verdict-icon').innerText = '';
+                document.getElementById('duel-verdict-icon').innerText = '—';
               } else {
                 document.getElementById('duel-verdict-title').innerText = 'BERABERE!';
-                document.getElementById('duel-verdict-icon').innerText = '';
+                document.getElementById('duel-verdict-icon').innerText = '🤝';
               }
 
               // Maç geçmişine kaydet
@@ -472,7 +491,7 @@ function fallbackExecCopy(text, msg) {
 
           // Rozetleri çiz
           const container = document.getElementById('achievements-container');
-          container.innerHTML = ACHIEVEMENTS_DEF.map(ach => {
+          window.vibeSetHTML(container, ACHIEVEMENTS_DEF.map(ach => {
             const isUnlocked = playerStats.achievements.includes(ach.id);
             return `
               <div class="p-4 rounded-2xl border ${isUnlocked ? 'bg-white border-yellow-500/50' : 'bg-white border-mistral-hairline opacity-60'} flex items-center gap-3.5 transition">
@@ -484,7 +503,7 @@ function fallbackExecCopy(text, msg) {
                 </div>
               </div>
             `;
-          }).join('');
+          }).join(''));
         }
 
         function unlockAchievement(id) {
@@ -504,13 +523,13 @@ function fallbackExecCopy(text, msg) {
           const empty = document.getElementById('history-empty');
 
           if (!playerStats.matchHistory || playerStats.matchHistory.length === 0) {
-            container.innerHTML = '';
+            container.replaceChildren();
             empty.classList.remove('hidden');
             return;
           }
 
           empty.classList.add('hidden');
-          container.innerHTML = playerStats.matchHistory.map(m => {
+          window.vibeSetHTML(container, playerStats.matchHistory.map(m => {
             const isWin = (m.result === 'win');
             const isDraw = (m.result === 'draw');
             const badgeClass = isWin ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30' : (isDraw ? 'bg-yellow-500/20 text-yellow-300 border-yellow-500/30' : 'bg-rose-500/20 text-rose-300 border-rose-500/30');
@@ -519,10 +538,10 @@ function fallbackExecCopy(text, msg) {
             return `
               <div class="p-4 rounded-2xl bg-white border border-mistral-hairline flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                  <span class="text-2xl">${isWin ? '' : (isDraw ? '' : '')}</span>
+                  <span class="text-2xl">${isWin ? '🏆' : (isDraw ? '🤝' : '—')}</span>
                   <div>
-                    <h4 class="font-bold text-sm text-mistral-ink">vs ${m.opponent}</h4>
-                    <span class="text-[11px] text-mistral-slate font-mono">Oda: ${m.roomCode} • ${m.date}</span>
+                    <h4 class="font-bold text-sm text-mistral-ink">vs ${escapeHtml(m.opponent)}</h4>
+                    <span class="text-[11px] text-mistral-slate font-mono">Oda: ${escapeHtml(m.roomCode)} • ${escapeHtml(m.date)}</span>
                   </div>
                 </div>
                 <div class="flex items-center gap-4">
@@ -535,11 +554,11 @@ function fallbackExecCopy(text, msg) {
                 </div>
               </div>
             `;
-          }).join('');
+          }).join(''));
         }
 
-        function clearMatchHistory() {
-          if (!confirm('Tüm düello geçmişinizi silmek istediğinize emin misiniz?')) return;
+        async function clearMatchHistory() {
+          if (!(await window.VibeRuntime.confirm('Tüm düello geçmişinizi silmek istediğinize emin misiniz?', { title: 'Geçmişi Temizle', confirmLabel: 'Tümünü Sil' }))) return;
           playerStats.matchHistory = [];
           savePlayerStats();
           renderMatchHistory();
@@ -548,25 +567,46 @@ function fallbackExecCopy(text, msg) {
         // 7. Liderlik Tablosu Render
         async function renderLeaderboard() {
           const tbody = document.getElementById('leaderboard-tbody');
+          const safeAvatarUrl = (url) => {
+            if (!url) return '';
+            try {
+              const u = new URL(url);
+              return (u.protocol === 'https:' || u.protocol === 'http:') ? url : '';
+            } catch { return ''; }
+          };
+          if (isKulturStandalone()) {
+            const level = Math.floor((playerStats.xp || 0) / 500) + 1;
+            const localList = playerStats.totalGames > 0 || playerStats.xp > 0
+              ? [{ name: getPlayerName() + ' (Yerel)', avatar: getPlayerAvatar(), level, games: playerStats.totalGames || 0, xp: playerStats.xp || 0 }]
+              : [];
+            if (localList.length === 0) {
+              window.vibeSetHTML(tbody, '<tr><td colspan="5" class="py-6 text-center text-xs text-mistral-slate">Henüz yerel oyun kaydınız yok. Bağımsız sürümde skorlarınız yalnızca bu tarayıcıda saklanır.</td></tr>');
+              return;
+            }
+            window.vibeSetHTML(tbody, localList.map((user, idx) => `
+              <tr class="hover:bg-mistral-cream transition">
+                <td class="py-3 pl-2 font-mono font-bold text-amber-700">#${idx + 1}</td>
+                <td class="py-3 flex items-center gap-2">
+                  <img src="${escapeHtml(safeAvatarUrl(user.avatar))}" alt="" class="w-6 h-6 rounded-full border border-mistral-hairline">
+                  <span class="font-bold text-mistral-ink">${escapeHtml(user.name)}</span>
+                </td>
+                <td class="py-3 text-center"><span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">Lvl ${user.level}</span></td>
+                <td class="py-3 text-right font-mono text-mistral-slate">${user.games}</td>
+                <td class="py-3 text-right pr-2 font-mono font-bold text-amber-700">${user.xp.toLocaleString('tr-TR')} XP</td>
+              </tr>
+            `).join(''));
+            return;
+          }
           try {
             const res = await fetch('/api/arena/leaderboard');
             const list = await res.json();
-            
-            // XSS Prevention: escape user data and validate avatar URL
-            function safeAvatarUrl(url) {
-              if (!url) return '';
-              try {
-                const u = new URL(url);
-                return (u.protocol === 'https:' || u.protocol === 'http:') ? url : '';
-              } catch { return ''; }
-            }
-            tbody.innerHTML = list.map((user, idx) => `
+            window.vibeSetHTML(tbody, list.map((user, idx) => `
               <tr class="hover:bg-mistral-cream transition">
                 <td class="py-3 pl-2 font-mono font-bold ${idx === 0 ? 'text-amber-700' : (idx === 1 ? 'text-mistral-slate' : (idx === 2 ? 'text-amber-600' : 'text-mistral-stone'))}">
                   #${idx + 1}
                 </td>
                 <td class="py-3 flex items-center gap-2">
-                  <img src="${safeAvatarUrl(user.avatar)}" class="w-6 h-6 rounded-full border border-mistral-hairline">
+                  <img src="${escapeHtml(safeAvatarUrl(user.avatar))}" alt="" class="w-6 h-6 rounded-full border border-mistral-hairline">
                   <span class="font-bold text-mistral-ink">${escapeHtml(user.name)}</span>
                 </td>
                 <td class="py-3 text-center">
@@ -575,7 +615,7 @@ function fallbackExecCopy(text, msg) {
                 <td class="py-3 text-right font-mono text-mistral-slate">${user.games}</td>
                 <td class="py-3 text-right pr-2 font-mono font-bold text-amber-700">${user.xp.toLocaleString('tr-TR')} XP</td>
               </tr>
-            `).join('');
+            `).join(''));
           } catch(e) {}
         }
 
